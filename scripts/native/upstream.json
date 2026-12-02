@@ -1,7 +1,7 @@
 {
   "repository": "ollama/ollama",
-  "tag": "v0.40.18",
-  "sha": "924cc286cc592f49c481fa84e15fa60dbc75989e",
-  "published_at": "2026-11-24T04:18:13Z",
+  "tag": "v0.40.19",
+  "sha": "8ae8acb81afba9c3c67adf08190964eb7d1207ef",
+  "published_at": "2026-11-26T17:52:02Z",
   "recipe": 2
 }
