@@ -193,6 +193,9 @@ jobs:
       artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
       artifact_digest: ${{ steps.unsigned.outputs.artifact-digest }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           name: native-windows-x86_64
