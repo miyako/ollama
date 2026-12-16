@@ -11,7 +11,7 @@ import zipfile
 
 from build import require_payload
 from detect import existing_release
-from publish import TARGETS, verify_assets, verify_uploaded_assets
+from publish import TARGETS, target_dir, verify_assets, verify_uploaded_assets
 from source import ROOT, SHA, TAG
 
 
@@ -85,7 +85,7 @@ def prepare(downloads, destination, expected):
     validate_source(source, expected)
     destination.mkdir(parents=True)
     for target, (layout, binary) in LAYOUTS.items():
-        archive = next((downloads / f"native-{target}").glob("*.zip"))
+        archive = next(target_dir(downloads, target).glob("*.zip"))
         with zipfile.ZipFile(archive) as package:
             seen = set()
             for entry in package.infolist():
