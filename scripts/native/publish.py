@@ -65,6 +65,14 @@ def verify_uploaded_assets(release, assets):
             raise RuntimeError(f"Release asset digest/size mismatch: {path.name}; release left unchanged")
 
 
+def target_dir(downloads, target):
+    """Prefer centrally signed payloads when a signing stage produced them."""
+    signed = downloads / f"native-{target}-signed"
+    if signed.is_dir():
+        return signed
+    return downloads / f"native-{target}"
+
+
 def verify_assets(downloads, tag):
     source = json.loads((downloads / "native-source/source.json").read_text())
     expected_tag = f"native-{source['tag']}-{source['sha'][:12]}-r{source['recipe']}"
@@ -74,7 +82,7 @@ def verify_assets(downloads, tag):
         raise ValueError("Invalid native release namespace")
     assets = []
     for target in TARGETS:
-        folder = downloads / f"native-{target}"
+        folder = target_dir(downloads, target)
         archives = list(folder.glob("*.zip"))
         if len(archives) != 1:
             raise ValueError(f"Expected exactly one archive for {target}")

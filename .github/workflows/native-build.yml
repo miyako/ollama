@@ -180,6 +180,86 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  windows-sign-input:
+    name: Stage Windows PE payload for central signing
+    needs: [source, build]
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'miyako/ollama' && github.ref == 'refs/heads/main' &&
+      needs.source.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact_digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-windows-x86_64
+          path: .build/native-windows
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Stage PE files for signing
+        run: python scripts/native/sign_stage.py .build/native-windows .build/windows-unsigned
+      - uses: actions/upload-artifact@v4
+        id: unsigned
+        with:
+          name: windows-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: .build/windows-unsigned
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  windows-sign:
+    name: Sign staged Windows PE files centrally
+    needs: [source, windows-sign-input]
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.windows-sign-input.outputs.artifact_id }}
+      unsigned-artifact-digest: ${{ needs.windows-sign-input.outputs.artifact_digest }}
+
+  windows-sign-package:
+    name: Repack Windows archive with signed payload
+    needs: [source, windows-sign-input, windows-sign]
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-windows-x86_64
+          path: .build/native-windows
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.windows-sign.outputs.signed-artifact-id }}
+          path: .build/central-signed
+          merge-multiple: true
+      - name: Repack archive with signed PE files
+        env:
+          EXPECTED_ARTIFACT_ID: ${{ needs.windows-sign-input.outputs.artifact_id }}
+        run: >-
+          python scripts/native/sign_package.py
+          .build/native-windows .build/central-signed
+          "$EXPECTED_ARTIFACT_ID" .build/native-windows-signed
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-windows-x86_64-signed
+          path: .build/native-windows-signed
+          if-no-files-found: error
+          retention-days: 14
+
   verify:
     name: Verify complete release artifact contract (no publication)
     needs: [source, build]
@@ -232,10 +312,14 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [source, verify, integration]
+    needs: [source, verify, integration, windows-sign-package]
     if: >-
+      always() && needs.source.result == 'success' &&
+      needs.verify.result == 'success' && needs.integration.result == 'success' &&
+      github.repository == 'miyako/ollama' && github.ref == 'refs/heads/main' &&
       contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event_name) &&
-      github.repository == 'miyako/ollama' && github.ref == 'refs/heads/main'
+      (needs.windows-sign-package.result == 'success' ||
+      needs.windows-sign-package.result == 'skipped')
     permissions:
       actions: read
       contents: write
