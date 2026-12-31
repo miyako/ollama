@@ -1,14 +1,6 @@
 name: Publish
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '*/Project/Sources/**/*.4dm'
-      - '*/Project/Sources/*/*.4DForm'
-      - '*/Project/Sources/*.4DCatalog'
-      - '*/Project/Resources/**'
-      - '*/Resources/**'
   workflow_dispatch:
     inputs:
       use_self_hosted:
@@ -89,7 +81,7 @@ jobs:
       - name: set version
         id: version
         if: steps.component-version.outputs.bump == 'true'
-        uses: miyako/4D/.github/actions/package-set-version@v1
+        uses: miyako/4D/.github/actions/component-version@v1
         env:
           npm_config_message: |
             Bump component version to %s
@@ -116,6 +108,10 @@ jobs:
           project_path: ${{ steps.configure.outputs.project_path }}
           pack_project: 'true'
           use_standard_zip: 'true'
+      - name: convert to new component layout
+        uses: miyako/4D/.github/actions/component-layout@v1
+        with:
+          product_path: ${{ steps.build.outputs.product_path }}
       - name: Verify the actual built component includes all native runtime resources
         env:
           PRODUCT_PATH: ${{ steps.build.outputs.product_path }}
