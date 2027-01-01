@@ -108,14 +108,14 @@ jobs:
           project_path: ${{ steps.configure.outputs.project_path }}
           pack_project: 'true'
           use_standard_zip: 'true'
-      - name: convert to new component layout
-        uses: miyako/4D/.github/actions/component-layout@v1
-        with:
-          product_path: ${{ steps.build.outputs.product_path }}
       - name: Verify the actual built component includes all native runtime resources
         env:
           PRODUCT_PATH: ${{ steps.build.outputs.product_path }}
         run: python scripts/native/install.py verify "$PRODUCT_PATH/Resources/bin"
+      - name: convert to new component layout
+        uses: miyako/4D/.github/actions/component-layout@v1
+        with:
+          product_path: ${{ steps.build.outputs.product_path }}
       - name: setup keychain
         id: keychain
         uses: miyako/4D/.github/actions/deployment-setup-keychain@v1
